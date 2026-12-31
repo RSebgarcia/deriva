@@ -21,7 +21,7 @@ const CON = {
   r: { t: 'to', f: [400, 1550, 1700], k: .25, hondo: .02, viaje: 130, d: 36 }, ʁ: { t: 'fr', s: 1, f: [450, 1150, 2350], k: .4, r: [1300, 900], af: .22, av: .55, d: 85 }
 };
 // rr: golpes de la punta de la lengua. Cada golpe suelta un chasquido (golpe); sin el, suena gutural
-const RR = { f: [450, 1400, 2300], d: 96, n: 3, cierre: 14, hondo: 0, abre: .8, golpe: .5 };
+const RR = { f: [450, 1400, 1750], d: 100, n: 3, cierre: 15, hondo: 0, abre: .6, golpe: .4 };
 const esV = c => c in VOC || c in NAS;
 function resuena(w) { // de letras a tramos de tiempo con su posicion de boca
   const larga = w.includes('ː'); w = w.replace(/ː/g, '');
