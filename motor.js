@@ -1,9 +1,10 @@
 // Deriva, motor linguistico. Un caracter = un sonido. Mayuscula = vocal tonica.
+// Una "ː" al final de la palabra dice que su vocal tonica es larga: "pAlaː" es paala.
 (function (root) {
 const VOC = 'aeiouɛɔyøəãẽĩõũ', V = VOC + 'AEIOUƐƆYØÃẼĨÕŨ', T = 'AEIOUƐƆYØÃẼĨÕŨ';
 const C = 'ptkbdgfvszθʃʒxhʧʤʦmnɲlʎrʁʝ', FR = 'eɛiyjEƐIYẽẼĩĨ';
 const R = s => new RegExp(s.replace(/@/g, `[${V}]`).replace(/#/g, `[${C}]`).replace(/~/g, `[${FR}]`), 'g');
-const ABIERTA = '(?=[' + C + ']?[rlwj]?[' + V + '])';
+const ABIERTA = '(?!ll|rr)(?=[' + C + ']?[rlwj]?[' + V + '])';
 const NAS = { a: 'ã', e: 'ẽ', ɛ: 'ẽ', ə: 'ã', i: 'ĩ', o: 'õ', ɔ: 'õ', ø: 'ẽ', u: 'ũ', y: 'ũ' };
 const ORAL = { ã: 'a', ẽ: 'e', ĩ: 'i', õ: 'o', ũ: 'u' };
 const caso = (m, f) => c => { const l = c.toLowerCase(), r = m[l] || l; return c === l ? r : r.toUpperCase(); };
@@ -11,6 +12,8 @@ const nasal = caso(NAS), oral = caso(ORAL);
 const sust = (...p) => { const L = []; for (let i = 0; i < p.length; i += 2) L.push([R(p[i]), p[i + 1]]); return s => L.reduce((a, [x, y]) => a.replace(x, y), s); };
 const mapa = (de, a) => { const M = Object.fromEntries([...de].map((c, i) => [c, [...a][i]])); return (_, p, c) => p + M[c]; };
 
+const LIBRE = new RegExp('[' + T + ']' + ABIERTA), SONORA = new RegExp('[' + T + '][bdgvzʒrʁlmn]$'), FINAL = /[eioɛɔu]$/;
+const corta = w => w.endsWith('ː') ? w.slice(0, -1) : w;
 // peso = que tan comun es que un pueblo empiece a hacerlo
 const REGLAS = [
  ['sonoriza', 'p, t, k entre vocales se ablandan en b, d, g', 'amicum, amigo', 6, sust('(@)([ptk])(?=[rw]|@)', mapa('ptk', 'bdg'))],
@@ -75,7 +78,12 @@ const REGLAS = [
  ['s_h', 'la s al cerrar sílaba se vuelve un soplo', 'Andalucía, Caribe, el Plata', 2, sust('(@)s(?=[ptkbdgmnlrʧ]|$)', '$1h')],
  ['r_gutural', 'la r se va a la garganta', 'francés, Puerto Rico', 1, sust('r+', 'ʁ')],
  ['cae_r', 'la r final deja de sonar', 'catalán, andaluz', 1, sust('(@)[rʁ]$', '$1')],
-].map(([id, ley, real, peso, f]) => ({ id, ley, real, peso, f }));
+ // duracion: estas reglas reciben tambien la marca de vocal larga
+ ['alarga', 'la vocal tónica se estira si la sílaba es libre', 'pala, con a más larga que palla, en italiano', 4, (s, l) => l || LIBRE.test(s) ? s + 'ː' : s, 1],
+ ['alarga_fin', 'la vocal tónica se estira ante una consonante sonora final', 'francés, friulano', 2, (s, l) => l || SONORA.test(s) ? s + 'ː' : s, 1],
+ ['acorta', 'las vocales largas se acortan', 'así perdió el latín su cantidad', 2, s => s, 1],
+ ['apaga', 'el acento pega tan fuerte que apaga las vocales finales', 'napolitano', 2, s => s.replace(FINAL, 'ə')],
+].map(([id, ley, real, peso, f, dura]) => ({ id, ley, real, peso, f, dura }));
 const POR_ID = Object.fromEntries(REGLAS.map(r => [r.id, r]));
 
 function limpia(s) {
@@ -85,11 +93,13 @@ function limpia(s) {
   return o;
 }
 function aplica(r, w) {
-  const n = limpia(r.f(w));
-  if (n === w) return w;
+  const s = corta(w), larga = s !== w;
+  if (r.dura) return r.f(s, larga);
+  const n = limpia(r.f(s));
+  if (n === s) return w;
   // una palabra no se gasta hasta volverse irreconocible: siempre queda tonica y algo mas
   if (n.length < 2 || !R('[' + T + ']').test(n)) return w;
-  return n;
+  return larga ? n + 'ː' : n;
 }
 
 const LEX = `noche|noctem|nƆkte|nOʧe|nOjte|nƆtte|nwI|nwApte
@@ -148,16 +158,18 @@ function dist(a, b) {
   if (a === b) return 0;
   const k = a < b ? a + ' ' + b : b + ' ' + a;
   let r = memo.get(k); if (r !== undefined) return r;
-  const x = a.toLowerCase(), y = b.toLowerCase(), n = y.length;
+  const x = corta(a).toLowerCase(), y = corta(b).toLowerCase(), n = y.length, largo = a.endsWith('ː') !== b.endsWith('ː') ? .35 : 0;
   let p = [0]; for (let j = 0; j < n; j++) p.push(p[j] + quita(y[j]));
   for (const c of x) { const q = [p[0] + quita(c)]; for (let j = 0; j < n; j++) q.push(Math.min(p[j + 1] + quita(c), q[j] + quita(y[j]), p[j] + costo(c, y[j]))); p = q; }
-  r = Math.min(1, p[n] / Math.max(x.length, n)); memo.set(k, r); return r;
+  r = Math.min(1, (p[n] + largo) / Math.max(x.length, n)); memo.set(k, r); return r;
 }
 function distHabla(A, B) { let s = 0, n = 0; for (let i = 0; i < LEX.length; i++) if (A[i] && B[i]) { s += dist(A[i], B[i]); n++; } return s / n; }
 const habla = i => LEX.map(l => l.reales[i]);
 
+const NASALES = 'ãẽĩõũ';
 // escritura legible para quien lee castellano
 function escribe(w) {
+  const larga = w.endsWith('ː'); w = corta(w);
   const l = w.toLowerCase(), E = { ʧ: 'ch', ʃ: 'sh', ʒ: 'zh', ʤ: 'dy', ʦ: 'ts', θ: 'z', ʎ: 'll', ɲ: 'ñ', ʝ: 'y', x: 'j', ɛ: 'e', ɔ: 'o', y: 'ü', ø: 'ö', ə: 'ë', ʁ: 'r' };
   const nuc = [...w].map((c, i) => V.includes(c) ? i : -1).filter(i => i >= 0), ton = [...w].findIndex(c => T.includes(c));
   const ult = l[l.length - 1], esperado = nuc.length < 2 ? ton : (V.includes(ult) || ult === 'n' || ult === 's') ? nuc[nuc.length - 2] : nuc[nuc.length - 1];
@@ -165,7 +177,8 @@ function escribe(w) {
   let o = '';
   for (let i = 0; i < l.length; i++) {
     const c = l[i], s = l[i + 1] || '', a = l[i - 1] || '', frente = 'eɛiyøjẽĩ'.includes(s) && s;
-    if (i === ton && ton !== esperado && AG[c]) o += AG[c];
+    if (i === ton && larga && !NASALES.includes(c)) o += ((E[c] || c) + '\u0304').normalize('NFC'); // raya de vocal larga, como en los diccionarios de latin
+    else if (i === ton && ton !== esperado && AG[c]) o += AG[c];
     else if (c === 'k') o += s === 'w' ? 'c' : frente ? 'qu' : 'c';
     else if (c === 'g') o += s === 'w' ? 'g' : frente ? 'gu' : 'g';
     else if (c === 'j') o += !a || (V.includes(a) && (!s || V.includes(s))) ? 'y' : 'i';
@@ -175,11 +188,11 @@ function escribe(w) {
   return o;
 }
 const IPA = { ʧ: 'tʃ', ʤ: 'dʒ', ʦ: 'ts', g: 'ɡ' };
-function ipa(w) { // acento antes de la silaba tonica, aproximado al arranque consonantico
+function ipa(w) { const larga = w.endsWith('ː'); w = corta(w); // acento antes de la silaba tonica, aproximado al arranque consonantico
   const t = [...w].findIndex(c => T.includes(c)); let k = t;
   while (k > 0 && 'jw'.includes(w[k - 1])) k--;
   if (k > 0 && C.includes(w[k - 1])) { k--; if (k > 0 && 'rl'.includes(w[k]) && 'ptkbdgf'.includes(w[k - 1])) k--; }
-  return [...w.toLowerCase()].map((c, i) => (i === k && t !== -1 && w.length > 1 ? 'ˈ' : '') + (IPA[c] || c)).join('');
+  return [...w.toLowerCase()].map((c, i) => (i === k && t !== -1 && w.length > 1 ? 'ˈ' : '') + (IPA[c] || c) + (larga && i === t ? 'ː' : '')).join('');
 }
 root.Motor = { REGLAS, POR_ID, LEX, REALES, aplica, dist, distHabla, habla, escribe, ipa, V, T };
 })(typeof window === 'undefined' ? globalThis : window);
