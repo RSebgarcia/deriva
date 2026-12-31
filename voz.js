@@ -20,6 +20,8 @@ const CON = {
   j: { t: 'gl', f: [280, 2250, 3000], k: .05, av: .75, d: 50 }, w: { t: 'gl', f: [310, 700, 2250], k: .05, av: .75, d: 50 },
   r: { t: 'to', f: [400, 1550, 1700], k: .25, hondo: .02, viaje: 130, d: 36 }, ʁ: { t: 'fr', s: 1, f: [450, 1150, 2350], k: .4, r: [1300, 900], af: .22, av: .55, d: 85 }
 };
+// rr: golpes de la punta de la lengua. Cada golpe suelta un chasquido (golpe); sin el, suena gutural
+const RR = { f: [450, 1400, 2300], d: 96, n: 3, cierre: 14, hondo: 0, abre: .8, golpe: .5 };
 const esV = c => c in VOC || c in NAS;
 function resuena(w) { // de letras a tramos de tiempo con su posicion de boca
   const larga = w.includes('ː'); w = w.replace(/ː/g, '');
@@ -36,14 +38,14 @@ function resuena(w) { // de letras a tramos de tiempo con su posicion de boca
     const a = S[i - 1], b = S[i + 1];
     if (s.v) {
       const o = NAS[s.c] || s.c; s.f = VOC[o]; s.nas = s.c in NAS ? 1 : 0; s.av = 1;
-      s.d = s.ton ? (larga ? 290 : b && b.doble ? 120 : 160) : s.c === 'ə' ? 65 : 92; if (i === ultV) s.d += s.ton ? 45 : 55; if (nV > 3) s.d *= .9; if (b && b.v || a && a.v) s.d *= .9;
+      s.d = s.ton ? (larga ? 245 : b && b.doble ? 120 : 160) : s.c === 'ə' ? 65 : 92; if (i === ultV) s.d += s.ton ? 45 : 55; if (nV > 3) s.d *= .9; if (b && b.v || a && a.v) s.d *= .9;
       if (s.nas) s.d *= 1.15;
     } else {
       const k = CON[s.c];
       const vv = [b, a].filter(x => x && x.v), ref = vv.length ? vv.map(x => VOC[NAS[x.c] || x.c]) : [VOC.ə], m = j => ref.length > 1 ? ref[0][j] * .7 + ref[1][j] * .3 : ref[0][j];
       s.f = k.f.map((x, j) => j === 0 ? x : x * (1 - k.k) + m(j) * k.k);
       if (s.c === 'k' || s.c === 'g' || s.c === 'x') s.pico = Math.max(900, Math.min(3000, (b && b.v ? VOC[NAS[b.c] || b.c][1] : b && b.t === 'gl' ? b.f[1] : m(1)) * 1.08 + 80)), s.pico0 = s.c === 'x' && a && a.v ? Math.max(900, VOC[NAS[a.c] || a.c][1] * 1.05) : s.pico;
-      if (s.c === 'r' && (s.doble || i === 0 || (a && 'nls'.includes(a.c)))) { s.vibra = true; s.d = 88; s.f = [420, 1500, 2350]; }
+      if (s.c === 'r' && (s.doble || i === 0 || (a && 'nls'.includes(a.c)))) { s.vibra = true; s.d = RR.d; s.f = RR.f; }
       else if (s.doble) s.d *= 2.1;
       // b, d, g entre vocales no cierran del todo, como en "lobo"
       if ('bdg'.includes(s.c) && !s.doble && a && (a.v || a.t === 'gl') && b && (b.v || b.t === 'gl' || b.c === 'r' || b.c === 'l')) { s.t = 'ap'; s.av = .42; s.d = 58; s.f = [330, s.f[1], s.f[2]]; }
@@ -78,7 +80,7 @@ function voz(w, op = {}) {
     else if (s.t === 'fr') { o.rc = s.r[0] || s.pico0 + (s.pico - s.pico0) * suave(p / s.d); o.rb = s.r[1]; o.af = s.af * suave(p / 28 + .15) * suave(r / 25 + .2); o.av = s.s ? (s.av || .38) : 0; if (s.ah) o.ah = s.ah * suave(p / 25 + .2) * suave(r / 25 + .2); }
     else if (s.t === 'h') { o.ah = .75; }
     else if (s.t === 'na') { o.av = .8; o.nas = 1; o.bw = 1; o.z = s.z || 1900; if (k === S.length - 1) o.av *= suave(r / 60); }
-    else if (s.t === 'to') { if (s.vibra) { const c = (p % 29.4) / 29.4; o.av = c < .45 ? .2 : .8; } else o.av = p > 3 && r > 5 ? s.hondo : .5; }
+    else if (s.t === 'to') { if (s.vibra) { const T = s.d / RR.n, c = p % T, z = RR.cierre; o.av = c < z ? RR.hondo : RR.abre; if (RR.golpe && c >= z && c < z + 5) { o.af = RR.golpe; o.rc = 3800; o.rb = 2600; } } else o.av = p > 3 && r > 5 ? s.hondo : .5; }
     else { o.av = s.av; if (s.af) { o.af = s.af; o.rc = s.r[0]; o.rb = s.r[1]; } if (k === S.length - 1) o.av *= suave(r / 60); }
     if (t > S[S.length - 1].fin) o.av = o.ah = o.af = 0;
   }
@@ -113,5 +115,5 @@ function voz(w, op = {}) {
   let mx = 1e-6; for (const v of out) mx = Math.max(mx, Math.abs(v)); for (let i = 0; i < out.length; i++) out[i] *= .8 / mx;
   return out;
 }
-root.Voz = { voz, FS, CON };
+root.Voz = { voz, FS, CON, RR };
 })(typeof window === 'undefined' ? globalThis : window);
