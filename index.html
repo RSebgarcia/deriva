@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deriva</title>
+<meta name="claude:search" content="Mapa interactivo de un continente inventado donde 120 pueblos arrancan hablando latín y, en 1500 años, se separan en lenguas que nunca existieron. Se reproduce el tiempo, se comparan dos pueblos palabra por palabra y se ve la historia de cada palabra. Fondo verde petróleo con tierras de colores. Simulador de evolución de lenguas romances, dialectos y cambio fonético.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Noto+Sans:wght@400&display=swap">
+<style>
+:root{--mar:#12363d;--hondo:#0d2a30;--linea:#2c555c;--tinta:#eff3ec;--suave:#abc6c5;--luz:#f3e78a;--r:10px;--curva:cubic-bezier(.16,1,.3,1)}
+*{box-sizing:border-box;min-width:0}
+html{scrollbar-color:var(--linea) var(--mar)}
+body{margin:0;background:var(--mar);color:var(--tinta);color-scheme:dark;font:16px/1.5 Geist,"Segoe UI",sans-serif;overflow-x:clip}
+::selection{background:var(--luz);color:var(--hondo)}
+:focus-visible{outline:2px solid var(--luz);outline-offset:2px}
+h1,h2,p{margin:0}
+a{color:var(--luz);text-underline-offset:3px}
+h1{font-size:clamp(34px,4.4vw,52px);line-height:1.05;letter-spacing:-.035em;font-weight:700}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.02em;font-weight:600;text-wrap:balance}
+button,select{font:inherit;color:inherit;min-height:44px;border-radius:var(--r);border:1px solid var(--linea);background:var(--hondo);padding:0 16px;cursor:pointer;transition:transform .25s var(--curva),background .25s var(--curva),border-color .25s var(--curva)}
+button:hover,select:hover{border-color:var(--suave)}
+button:active{transform:scale(.98)}
+button.fuerte{background:var(--luz);border-color:var(--luz);color:var(--hondo);font-weight:600}
+button.fuerte:hover{background:#fff3a8}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 420px;min-height:100dvh}
+.mundo{display:flex;flex-direction:column;padding:24px 28px 20px}
+header{display:flex;gap:12px 28px;align-items:end;justify-content:space-between;flex-wrap:wrap}
+header p{color:var(--suave);max-width:52ch;margin-top:8px}
+.mapa{position:relative;width:min(100%,calc((100dvh - 268px)*1.5));aspect-ratio:3/2;margin:auto;cursor:crosshair;touch-action:manipulation}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.capa{position:absolute;inset:0;pointer-events:none}
+.pueblo{position:absolute;transform:translate(-50%,-50%);width:5px;height:5px;border-radius:50%;background:#10262b}
+.pueblo b{position:absolute;left:50%;top:6px;transform:translateX(-50%);font-size:13px;line-height:1;font-weight:600;color:#0c2025;white-space:nowrap;-webkit-text-stroke:3.5px #f4f2e8d9;paint-order:stroke fill}
+.marca{position:absolute;width:28px;height:28px;margin:-14px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:15px;background:var(--hondo);color:var(--luz);border:2px solid var(--luz);box-shadow:0 3px 8px #0d2a3099;transition:transform .5s var(--curva)}
+.marca.b{background:var(--luz);color:var(--hondo);border-color:var(--hondo)}
+.onda{position:absolute;width:64px;height:64px;margin:-32px;border-radius:50%;border:2px solid #fff;animation:onda 1.4s var(--curva) forwards}
+@keyframes onda{from{transform:scale(.1);opacity:1}to{transform:scale(1);opacity:0}}
+.tiempo{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:4px 18px;align-items:center}
+.tiempo output{font-size:26px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;min-width:5.2em}
+.tiempo p{grid-column:1/-1;min-height:3em;color:var(--suave);max-width:86ch}
+.tiempo p b{color:var(--tinta);font-weight:600}
+input[type=range]{appearance:none;width:100%;height:44px;background:none;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(var(--luz),var(--luz)) 0/var(--p,100%) 100% no-repeat var(--linea)}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:22px;height:22px;margin-top:-9px;border-radius:50%;background:var(--luz)}
+input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:var(--linea)}
+input[type=range]::-moz-range-progress{height:4px;background:var(--luz)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:var(--luz)}
+aside{background:var(--hondo);height:100dvh;position:sticky;top:0;display:flex;flex-direction:column;padding:24px 0 0}
+.cabeza{padding:0 24px 16px}
+.pares{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pares label{font-size:14px;color:var(--suave);display:grid;gap:6px}
+.pares select{width:100%;padding:0 10px;background:var(--mar);color:var(--tinta);font-weight:600}
+.pares .activo select{border-color:var(--luz)}
+.pct{display:flex;gap:16px;align-items:center;margin-top:16px}
+.pct strong{flex:none;font-size:52px;line-height:1;letter-spacing:-.04em;font-weight:700;color:var(--luz);font-variant-numeric:tabular-nums}
+.pct p{line-height:1.35}
+.lista{overflow:auto;flex:1;border-top:1px solid var(--linea);scrollbar-color:var(--linea) var(--hondo);overscroll-behavior:contain}
+.fila{display:grid;grid-template-columns:.8fr 1fr 1fr;gap:12px;width:100%;min-height:52px;padding:7px 24px;border:0;border-radius:0;background:none;text-align:left;align-items:center;border-bottom:1px solid #1b444b}
+.fila:hover{background:#133a41}
+.fila:active{transform:none}
+.fila>span:first-child{color:var(--suave)}
+.fila b{display:block;font-size:18px;line-height:1.2;font-weight:600;overflow-wrap:anywhere}
+.fila i{font:normal 13px/1.3 "Noto Sans",sans-serif;color:var(--suave)}
+.fila[aria-expanded=true]{background:#133a41}
+.camino{background:#133a41;padding:6px 24px 20px;display:grid;gap:18px}
+.camino h3{margin:0 0 6px;font-size:15px;font-weight:600}
+.camino ol{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.camino li{display:grid;grid-template-columns:6.4em minmax(0,1fr);gap:12px;font-size:14px;line-height:1.35;color:var(--suave)}
+.camino li b{color:var(--tinta);font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.camino li i{display:block;font:normal 13px/1.3 "Noto Sans",sans-serif}
+section{padding:56px 28px;border-top:1px solid var(--linea)}
+.dentro{max-width:1240px;margin:auto;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px 64px}
+.dentro p{max-width:66ch;color:var(--suave)}
+.dentro p+p{margin-top:12px}
+.botones{display:flex;flex-wrap:wrap;gap:10px;align-content:start}
+.botones p{flex-basis:100%;color:var(--tinta);min-height:3em}
+.como{background:var(--hondo)}
+.carga{position:absolute;inset:0;display:grid;place-items:center;color:var(--suave)}
+[hidden]{display:none!important}
+@media(max-width:1020px){.app{display:block}.mundo{padding:20px 16px}.mapa{width:100%;margin:12px 0}aside{height:auto;position:static}.lista{overflow:visible}.dentro{grid-template-columns:minmax(0,1fr)}section{padding:40px 16px}}
+@media(max-width:560px){.cabeza{padding:0 16px 16px}.fila,.camino{padding-left:16px;padding-right:16px}.mapa{width:calc(100% + 32px);margin:12px -16px}.tiempo{grid-template-columns:auto minmax(0,1fr)}.tiempo input{grid-column:1/-1}.pct strong{font-size:44px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.onda{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <main class="mundo">
+    <header>
+      <div><h1>Deriva</h1><p>Un continente inventado donde todos empezaron hablando latín. Tocá dos pueblos y fijate si todavía se entienden.</p></div>
+      <button id="otro">Otro mundo</button>
+    </header>
+    <div class="mapa" id="mapa">
+      <canvas id="lienzo" width="1200" height="800" role="img" aria-label="Mapa del continente. El color de cada zona muestra cómo se habla ahí."></canvas>
+      <div class="capa" id="capa"></div>
+      <div class="carga" id="carga">Levantando el continente</div>
+    </div>
+    <div class="tiempo">
+      <button class="fuerte" id="play">Ver los 1500 años</button>
+      <output id="anio" for="reloj">Año 1500</output>
+      <input type="range" id="reloj" min="0" max="60" step="1" value="60" aria-label="Año">
+      <p id="cronica"></p>
+    </div>
+  </main>
+  <aside aria-label="Comparación entre dos hablas">
+    <div class="cabeza">
+      <div class="pares">
+        <label id="la">Pueblo A<select id="sa"></select></label>
+        <label id="lb">Pueblo B<select id="sb"></select></label>
+      </div>
+      <div class="pct"><strong id="pct"></strong><p id="juicio"></p></div>
+    </div>
+    <div class="lista" id="lista"></div>
+  </aside>
+</div>
+<section>
+  <div class="dentro">
+    <div><h2>¿Alguien terminó hablando como nosotros?</h2><p style="margin-top:12px">Elegí una lengua real. Busco en todos los pueblos y en todos los años quién se le acercó más, y te llevo hasta ahí.</p></div>
+    <div class="botones" id="reales"></div>
+  </div>
+</section>
+<section class="como">
+  <div class="dentro">
+    <h2>Nadie decidió estas lenguas</h2>
+    <div>
+      <p>Cada tanto, un pueblo empieza a pronunciar algo distinto. Hay <span id="nreglas"></span> cambios posibles y todos pasaron de verdad en alguna lengua o región del mundo latino. Los vecinos se contagian: rápido por el llano y la costa, casi nada a través de una montaña. Después la moda se agota.</p>
+      <p>Lo que hace nacer lenguas es el orden. Si el mismo cambio llega a dos pueblos en momentos distintos, encuentra palabras distintas y las deja distintas.</p>
+      <p>El color mide el habla: dos zonas del mismo color hablan parecido, y el hueso claro del año 0 es el latín. Cuento dos lenguas cuando dos grupos se parecen menos que el castellano y el portugués reales, medidos con estas mismas 35 palabras.</p>
+      <p>Para probar el motor le di los cambios del castellano en su orden histórico. De 35 palabras latinas, 29 llegaron exactas a la forma de hoy. Lo que no simula: gramática, palabras prestadas, guerras, escuelas ni imprenta.</p>
+      <p>Hecho por Claude, la IA de Anthropic, un día que le preguntaron qué tenía ganas de hacer. <a href="https://github.com/RSebgarcia/deriva">Ver el código</a>.</p>
+    </div>
+  </div>
+</section>
+<script src="motor.js"></script>
+<script src="mundo.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), M = Motor, { PASOS, ANIOS } = Mundo, CW = 1200, CH = 800, K = 4;
+const quieto = matchMedia('(prefers-reduced-motion:reduce)').matches, UMBRAL = .22, SEMILLA = 476;
+const cx = $('lienzo').getContext('2d'), May = s => s[0].toUpperCase() + s.slice(1);
+let m, semilla, t = PASOS, sel = ['p0', 'p1'], turno = 0, abierta = -1, corriendo = 0, R, colores, grupos;
+
+// ---- dibujo base: se calcula una vez por mundo
+function base() {
+  const n = CW * CH, img = cx.createImageData(CW, CH), px = img.data, due = new Int16Array(n).fill(-1), som = new Float32Array(n), W = m.W, H = m.H, h = m.h;
+  const rnd = Mundo.azar(semilla + 9), g = new Float32Array(65536).map(() => rnd() - .5);
+  const s1 = q => q * q * (3 - 2 * q), ru = (x, y) => { const i = x | 0, j = y | 0, u = s1(x - i), v = s1(y - j), G = (a, b) => g[(a & 255) + ((b & 255) << 8)]; return (G(i, j) * (1 - u) + G(i + 1, j) * u) * (1 - v) + (G(i, j + 1) * (1 - u) + G(i + 1, j + 1) * u) * v; };
+  const alt = new Float32Array(n);
+  for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
+    const fx = Math.min(W - 1.001, Math.max(0, x / K - .5)), fy = Math.min(H - 1.001, Math.max(0, y / K - .5)), i = fx | 0, j = fy | 0, u = s1(fx - i) * .5 + (fx - i) * .5, v = s1(fy - j) * .5 + (fy - j) * .5, o = j * W + i;
+    alt[y * CW + x] = (h[o] * (1 - u) + h[o + 1] * u) * (1 - v) + (h[o + W] * (1 - u) + h[o + W + 1] * u) * v + ru(x / 7, y / 7) * .025 + ru(x / 3 + 90, y / 3) * .01;
+  }
+  const dc = new Float32Array(n); // distancia a la costa, para las lineas de agua
+  for (let i = 0; i < n; i++) dc[i] = alt[i] > 0 ? 0 : 1e6;
+  for (let y = 1; y < CH; y++) for (let x = 1; x < CW - 1; x++) { const i = y * CW + x; dc[i] = Math.min(dc[i], dc[i - 1] + 1, dc[i - CW] + 1, dc[i - CW - 1] + 1.41, dc[i - CW + 1] + 1.41); }
+  for (let y = CH - 2; y >= 0; y--) for (let x = CW - 2; x > 0; x--) { const i = y * CW + x; dc[i] = Math.min(dc[i], dc[i + 1] + 1, dc[i + CW] + 1, dc[i + CW + 1] + 1.41, dc[i + CW - 1] + 1.41); }
+  const tierra = [];
+  for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
+    const i = y * CW + x, p = i * 4; px[p + 3] = 255;
+    if (alt[i] <= 0) {
+      let a = 0; [7, 16, 28, 43].forEach((d, k) => { a = Math.max(a, (1 - Math.min(1, Math.abs(dc[i] - d) / 1.1)) * (.42 - k * .1)); });
+      const orilla = Math.min(1, x / 60, y / 60, (CW - x) / 60, (CH - y) / 60); a = (a + Math.max(0, .16 - dc[i] / 260)) * orilla;
+      px[p] = 18 + 90 * a; px[p + 1] = 54 + 110 * a; px[p + 2] = 61 + 108 * a; continue;
+    }
+    tierra.push(i);
+    const xx = Math.max(0, Math.min(W - 1, (x / K + ru(x / 11, y / 11 + 40) * 3.4) | 0)), yy = Math.max(0, Math.min(H - 1, (y / K + ru(x / 11 + 70, y / 11) * 3.4) | 0));
+    due[i] = m.due[yy * W + xx];
+    const dx = (alt[i + 2 < n ? i + 2 : i] || 0) - alt[i - 2 >= 0 ? i - 2 : i], dy = alt[i + 2 * CW < n ? i + 2 * CW : i] - alt[i - 2 * CW >= 0 ? i - 2 * CW : i];
+    som[i] = Math.max(.5, Math.min(1.24, 1 + (dx + dy) * 2.6 - (dc[i], alt[i] < .02 ? .12 : 0)));
+  }
+  const bor = [], pares = new Map();
+  for (const i of tierra) for (const j of [i + 1, i + CW]) if (j < n && due[j] >= 0 && due[j] !== due[i]) { const a = Math.min(due[i], due[j]), b = Math.max(due[i], due[j]), k = a * 1000 + b; if (!pares.has(k)) pares.set(k, pares.size); bor.push(i, j, pares.get(k)); }
+  const rios = document.createElement('canvas'); rios.width = CW; rios.height = CH; const r = rios.getContext('2d'); r.strokeStyle = '#1c4a53'; r.lineCap = 'round';
+  for (let i = 0; i < W * H; i++) if (h[i] > 0 && m.agua[i] > 100 && m.baja[i] >= 0) { const j = m.baja[i]; const j2 = m.baja[j] >= 0 ? m.baja[j] : j, X = q => (q % W + .5) * K, Y = q => ((q / W | 0) + .5) * K; r.lineWidth = Math.min(5, Math.sqrt(m.agua[i]) / 9); r.beginPath(); r.moveTo((X(i) + X(j)) / 2, (Y(i) + Y(j)) / 2); r.quadraticCurveTo(X(j), Y(j), (X(j) + X(j2)) / 2, (Y(j) + Y(j2)) / 2); r.stroke(); }
+  return { img, due, som, tierra: Int32Array.from(tierra), bor: Int32Array.from(bor), pares: [...pares.keys()], rios };
+}
+// ---- color: posicion de cada habla respecto de todas las demas (escalado multidimensional)
+function pinta() {
+  const lat = m.foto[0][0], L = [lat, ...m.foto[PASOS]], n = L.length;
+  const D = L.map(a => L.map(b => M.distHabla(a, b) ** 2)), med = D.map(f => f.reduce((a, b) => a + b) / n), tot = med.reduce((a, b) => a + b) / n;
+  const B = D.map((f, i) => f.map((d, j) => -.5 * (d - med[i] - med[j] + tot))), ejes = [];
+  for (let e = 0; e < 3; e++) {
+    let v = L.map((_, i) => Math.sin(i * 7.3 + e + 1)), l = 1;
+    for (let k = 0; k < 60; k++) { const w = B.map(f => f.reduce((a, b, j) => a + b * v[j], 0)); l = Math.hypot(...w) || 1; v = w.map(x => x / l); }
+    ejes.push(v.map(x => x / Math.sqrt(l))); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) B[i][j] -= l * v[i] * v[j];
+  }
+  const pos = F => { const d = L.map(b => M.distHabla(F, b) ** 2); return ejes.map(v => v.reduce((a, x, i) => a - .5 * x * (d[i] - med[i]), 0)); };
+  const o = pos(lat), fin = m.foto[PASOS].map(pos).map(p => p.map((x, i) => x - o[i]));
+  const giro = Math.atan2(...[1, 0].map(k => fin.reduce((a, p) => a + p[k], 0))); // el grueso del drift no debe comerse el matiz
+  const cen = [0, 1, 2].map(k => fin.reduce((a, p) => a + p[k], 0) / fin.length);
+  const esc = fin.map(p => Math.hypot(p[0] - cen[0], p[1] - cen[1])).sort((a, b) => a - b)[fin.length * .7 | 0] || 1;
+  const memo = new Map();
+  colores = m.foto.map(f => f.map(F => { let c = memo.get(F); if (!c) memo.set(F, c = tono(pos(F).map((x, i) => x - o[i]))); return c; }));
+  function tono(p) {
+    const lejos = Math.min(1, Math.hypot(...p) / (Math.hypot(...cen) || 1)), u = (p[0] - cen[0] * lejos) / esc, v = (p[1] - cen[1] * lejos) / esc, r = Math.hypot(u, v) || 1e-6, a = Math.atan2(v, u) + semilla;
+    const c = .112 * Math.tanh(r * 1.3) * Math.min(1, lejos * 1.15), l = .9 - .17 * lejos + Math.max(-.07, Math.min(.07, (p[2] - cen[2] * lejos) / esc * .07));
+    const A = Math.cos(a) * c + .004, Bb = Math.sin(a) * c + .022 * (1 - lejos), x = (l + .3963 * A + .2158 * Bb) ** 3, y = (l - .1056 * A - .0639 * Bb) ** 3, z = (l - .0895 * A - 1.2915 * Bb) ** 3;
+    return [4.0767 * x - 3.3077 * y + .2310 * z, -1.2685 * x + 2.6098 * y - .3413 * z, -.0042 * x - .7034 * y + 1.7076 * z].map(q => { q = Math.max(0, Math.min(1, q)); return 255 * (q <= .0031308 ? 12.92 * q : 1.055 * q ** (1 / 2.4) - .055); });
+  }
+}
+function dibuja(tt) {
+  const a = Math.floor(tt), f = tt - a, C0 = colores[a], C1 = colores[Math.min(PASOS, a + 1)], n = C0.length, pal = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) pal[i * 3 + k] = C0[i][k] * (1 - f) + C1[i][k] * f;
+  const { img, due, som, tierra, bor, pares, rios } = R, px = img.data;
+  for (let q = 0; q < tierra.length; q++) { const i = tierra[q], p = i * 4, c = due[i] * 3, s = som[i]; px[p] = pal[c] * s; px[p + 1] = pal[c + 1] * s; px[p + 2] = pal[c + 2] * s; }
+  const F = m.foto[Math.round(tt)], op = pares.map(k => 1 - .62 * Math.max(0, Math.min(1, (M.distHabla(F[k / 1000 | 0], F[k % 1000]) - .05) / .2)));
+  for (let q = 0; q < bor.length; q += 3) { const o = op[bor[q + 2]]; if (o < .99) for (const i of [bor[q], bor[q + 1]]) { const p = i * 4; px[p] *= o; px[p + 1] *= o; px[p + 2] *= o; } }
+  cx.putImageData(img, 0, 0); cx.drawImage(rios, 0, 0);
+}
+// ---- texto sobre el mapa
+const nom = p => May(M.escribe(m.foto[t][p][M.LEX.length]));
+function capa() {
+  const w = $('mapa').clientWidth, h = w / 1.5, puestos = [], out = [];
+  const ab = sel.filter(s => s[0] === 'p').map(s => +s.slice(1)), orden = m.pueblos.map((_, i) => i).sort((a, b) => (ab.includes(b) - ab.includes(a)) || m.pueblos[b].gente - m.pueblos[a].gente);
+  for (const i of orden) {
+    const p = m.pueblos[i], x = p.x / m.W * w, y = p.y / m.H * h, s = nom(i), a = s.length * 3.9 + 5, esAB = ab.includes(i), c = [x - a, y - 4 - (esAB ? 12 : 0), x + a, y + 21 + (esAB ? 10 : 0)];
+    const cabe = c[0] > 0 && c[2] < w && !puestos.some(q => c[0] < q[2] && c[2] > q[0] && c[1] < q[3] && c[3] > q[1]);
+    if (cabe && puestos.length < w / 24) { puestos.push(c); out.push(`<span class="pueblo" style="left:${p.x / m.W * 100}%;top:${p.y / m.H * 100}%"><b style="${esAB ? 'top:18px' : ''}">${s}</b></span>`); }
+    else if (w > 600) out.push(`<span class="pueblo" style="left:${p.x / m.W * 100}%;top:${p.y / m.H * 100}%;opacity:.45"></span>`);
+  }
+  sel.forEach((s, k) => { if (s[0] === 'p') { const p = m.pueblos[+s.slice(1)]; out.push(`<span class="marca ${k ? 'b' : ''}" style="left:${p.x / m.W * 100}%;top:${p.y / m.H * 100}%">${'AB'[k]}</span>`); } });
+  $('capa').querySelectorAll(':not(.onda)').forEach(e => e.remove()); $('capa').insertAdjacentHTML('afterbegin', out.join(''));
+}
+function cronica() {
+  $('anio').textContent = 'Año ' + t * ANIOS; $('reloj').value = t; $('reloj').style.setProperty('--p', t / PASOS * 100 + '%');
+  const g = grupos[t] ||= Mundo.agrupa(m.foto[t], 0, 0, UMBRAL), mayor = g[0].slice().sort((a, b) => m.pueblos[b].gente - m.pueblos[a].gente)[0];
+  const ev = m.eventos.filter(e => e.t === t).sort((a, b) => b.en.size - a.en.size)[0];
+  $('cronica').innerHTML = (g.length === 1 ? '<b>Una sola lengua</b> en 120 pueblos. ' : `<b>${g.length} lenguas.</b> La más extendida es la de ${nom(mayor)}, en ${g[0].length} pueblos. `) + (ev ? `Novedad en ${nom(ev.origen)}: ${ev.r.ley}. ${ev.en.size > 1 ? `Va a llegar a ${ev.en.size} pueblos.` : 'No va a salir de ahí.'}` : t === 0 ? 'Todos dicen lo mismo. Todavía.' : '');
+}
+// ---- comparacion
+const palabras = s => s[0] === 'p' ? m.foto[t][+s.slice(1)] : s === 'latin' ? m.foto[0][0] : M.habla(+s.slice(1));
+const nombre = s => s[0] === 'p' ? nom(+s.slice(1)) : s === 'latin' ? 'Latín' : May(M.REALES[+s.slice(1)]);
+function juicio(q) {
+  return q >= 97 ? 'Hablan igual.' : q >= 90 ? 'La misma lengua con otra tonada.' : q >= 78 ? 'Se entienden prestando atención. Más cerca que castellano y portugués.' : q >= 70 ? 'Se entienden a medias, como castellano e italiano.' : q >= 54 ? 'Se pescan palabras sueltas, como castellano y rumano.' : 'Ya no se entienden. Están tan lejos como castellano y francés.';
+}
+function recorrido(s, i) {
+  const l = M.LEX[i]; if (s[0] !== 'p') return `<p>${palabras(s)[i] ? 'Forma real: ' + M.escribe(palabras(s)[i]) : 'Acá se usa otra palabra, que no viene de esta.'}</p>`;
+  let w = l.p; const p = +s.slice(1), li = [`<li><b>${M.escribe(w)}</b><span>Latín hablado, de ${l.lat}</span></li>`];
+  for (const [q, ev] of m.camino[p]) { if (q > t) break; const n = M.aplica(ev.r, w); if (n !== w) { li.push(`<li><span><b>${M.escribe(n)}</b>${M.escribe(n) === M.escribe(w) ? `<i>${M.ipa(n)}</i>` : ''}</span><span>Año ${q * ANIOS}: ${ev.r.ley}. ${ev.origen === p ? 'Empezó acá.' : `Vino de ${nom(ev.origen)}.`} Pasó de verdad: ${ev.r.real}.</span></li>`); w = n; } }
+  return `<ol>${li.join('')}</ol>`;
+}
+function compara() {
+  const [A, B] = sel.map(palabras), q = Math.round(100 * (1 - M.distHabla(A, B)));
+  $('pct').textContent = q + '%'; $('juicio').textContent = sel[0] === sel[1] ? 'Es el mismo pueblo. Elegí otro para comparar.' : juicio(q);
+  const c = w => w ? `<span><b>${M.escribe(w)}</b><i>${M.ipa(w)}</i></span>` : '<span><i>otra palabra</i></span>';
+  $('lista').innerHTML = M.LEX.map((l, i) => `<button class="fila" id="w${i}" data-i="${i}" aria-expanded="${i === abierta}"><span>${l.es}</span>${c(A[i])}${c(B[i])}</button>` + (i === abierta ? `<div class="camino">${sel.map(s => `<div><h3>${nombre(s)}</h3>${recorrido(s, i)}</div>`).join('')}</div>` : '')).join('');
+}
+function opciones() {
+  if (corriendo) { ['sa', 'sb'].forEach((id, k) => { const o = $(id).selectedOptions[0]; if (o) o.textContent = nombre(sel[k]); }); return; }
+  const ps = m.pueblos.map((_, i) => [i, nom(i)]).sort((a, b) => a[1].localeCompare(b[1], 'es'));
+  const h = `<optgroup label="Lenguas reales"><option value="latin">Latín</option>${M.REALES.map((r, i) => `<option value="r${i}">${May(r)}</option>`).join('')}</optgroup><optgroup label="Pueblos">${ps.map(([i, n]) => `<option value="p${i}">${n}</option>`).join('')}</optgroup>`;
+  ['sa', 'sb'].forEach((id, k) => { $(id).innerHTML = h; $(id).value = sel[k]; }); $('la').className = turno ? '' : 'activo'; $('lb').className = turno ? 'activo' : '';
+}
+function todo() { dibuja(t); capa(); cronica(); compara(); opciones(); }
+function para() { cancelAnimationFrame(corriendo); const iba = corriendo; corriendo = 0; if (iba) opciones(); $('play').textContent = t === PASOS ? 'Ver los 1500 años' : 'Seguir'; }
+function anda() {
+  if (corriendo) return para();
+  let desde = t === PASOS ? 0 : t, t0 = 0; t = desde; $('play').textContent = 'Pausar'; todo();
+  const cuadro = ms => { t0 ||= ms; const tt = Math.min(PASOS, desde + (ms - t0) / 330), n = Math.floor(tt);
+    if (n !== t) { t = n; capa(); cronica(); compara(); opciones(); if (!quieto) for (const e of m.eventos) if (e.t === t && e.en.size > 5) { const p = m.pueblos[e.origen], o = document.createElement('span'); o.className = 'onda'; o.style.cssText = `left:${p.x / m.W * 100}%;top:${p.y / m.H * 100}%`; o.onanimationend = () => o.remove(); $('capa').append(o); } }
+    dibuja(quieto ? t : tt); if (tt < PASOS) corriendo = requestAnimationFrame(cuadro); else para(); };
+  corriendo = requestAnimationFrame(cuadro);
+}
+function abre(s, estado) {
+  para(); semilla = s; $('carga').hidden = false; $('lienzo').style.opacity = .25; $('capa').innerHTML = '';
+  setTimeout(() => {
+    m = Mundo.crea(s); R = base(); pinta(); grupos = []; t = PASOS; abierta = 0; turno = 0;
+    // arranca con dos pueblos grandes que ya no se entienden bien
+    const F = m.foto[PASOS], gr = m.pueblos.map((p, i) => [p.gente, i]).sort((a, b) => b[0] - a[0]).slice(0, 14).map(x => x[1]); let mejor = [-1, 0, 1];
+    for (const a of gr) for (const b of gr) { const d = M.distHabla(F[a], F[b]); if (d > mejor[0]) mejor = [d, a, b]; }
+    sel = ['p' + mejor[1], 'p' + mejor[2]]; $('hallazgo').textContent = '';
+    if (estado) ({ t, sel, abierta } = estado);
+    $('carga').hidden = true; $('lienzo').style.opacity = 1; $('play').textContent = t === PASOS ? 'Ver los 1500 años' : 'Seguir'; todo();
+    // adelanta la cuenta de lenguas de a un paso, para que la animacion no se trabe
+    const g = grupos, f = m.foto; let k = 0; const sigue = () => { if (g !== grupos || k > PASOS) return; g[k] ||= Mundo.agrupa(f[k], 0, 0, UMBRAL); k++; setTimeout(sigue, 12); }; setTimeout(sigue, 300);
+  }, 30);
+}
+$('nreglas').textContent = M.REGLAS.length;
+$('reales').innerHTML = M.REALES.map((r, i) => `<button data-r="${i}">${May(r)}</button>`).join('') + '<p id="hallazgo" aria-live="polite"></p>';
+$('reales').onclick = e => { const b = e.target.closest('button'); if (!b || !m) return; para(); const i = +b.dataset.r, X = M.habla(i); let z = [9, 0, 0];
+  m.foto.forEach((f, q) => f.forEach((F, p) => { const d = M.distHabla(F, X); if (d < z[0]) z = [d, q, p]; }));
+  t = z[1]; sel = ['p' + z[2], 'r' + i]; abierta = -1; todo(); $('play').textContent = 'Seguir'; const F = m.foto[t][z[2]], ig = M.LEX.filter((l, k) => X[k] && M.escribe(F[k]) === M.escribe(X[k])).map(l => M.escribe(X[M.LEX.indexOf(l)]));
+  $('hallazgo').textContent = `${nom(z[2])}, año ${t * ANIOS}: ${Math.round(100 - z[0] * 100)}% de parecido. ` + (ig.length ? `${ig.length === 1 ? 'Una palabra idéntica' : ig.length + ' palabras idénticas'}: ${ig.join(', ')}.` : 'Ninguna palabra quedó idéntica.');
+  $('mapa').scrollIntoView({ behavior: quieto ? 'auto' : 'smooth', block: 'center' }); };
+$('play').onclick = () => m && anda();
+$('reloj').oninput = e => { if (!m) return; const v = +e.target.value; para(); t = v; $('play').textContent = t === PASOS ? 'Ver los 1500 años' : 'Seguir'; todo(); };
+$('mapa').onclick = e => { if (!m) return; const r = $('mapa').getBoundingClientRect(), x = Math.min(m.W - 1, Math.max(0, (e.clientX - r.left) / r.width * m.W | 0)), y = Math.min(m.H - 1, Math.max(0, (e.clientY - r.top) / r.height * m.H | 0)), i = y * m.W + x; if (m.h[i] <= 0) return; sel[turno] = 'p' + m.due[i]; turno ^= 1; capa(); compara(); opciones(); };
+['sa', 'sb'].forEach((id, k) => $(id).onchange = e => { sel[k] = e.target.value; turno = k ^ 1; capa(); compara(); opciones(); });
+$('lista').onclick = e => { const b = e.target.closest('.fila'); if (!b) return; const i = +b.dataset.i; abierta = abierta === i ? -1 : i; const y = $('lista').scrollTop; compara(); $('lista').scrollTop = y; $('w' + i).focus({ preventScroll: true }); };
+$('otro').onclick = () => { const s = 1 + Math.floor(Math.random() * 99999); try { location.hash = 'mundo-' + s; } catch { } if (semilla !== s) abre(s); };
+const deHash = () => +(/^#mundo-(\d{1,6})$/.exec(location.hash) || [])[1] || SEMILLA;
+addEventListener('hashchange', () => { if (deHash() !== semilla) abre(deHash()); });
+let ancho = 0; const ro = new ResizeObserver(() => { const w = $('mapa').clientWidth; if (m && w !== ancho) capa(); ancho = w; }); ro.observe($('mapa'));
+const hot = window.claude?.hot; hot?.snapshot?.(() => ({ semilla, t, sel, abierta }));
+const arranca = d => abre(d?.semilla || deHash(), d?.semilla ? d : null);
+hot?.ready ? hot.ready(arranca) : arranca(hot?.data);
+}
+</script>
+</body>
+</html>
