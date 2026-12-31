@@ -37,7 +37,9 @@ function resuena(w) { // de letras a tramos de tiempo con su posicion de boca
   S.forEach((s, i) => {
     const a = S[i - 1], b = S[i + 1];
     if (s.v) {
-      const o = NAS[s.c] || s.c; s.f = VOC[o]; s.nas = s.c in NAS ? 1 : 0; s.av = 1;
+      const o = NAS[s.c] || s.c; s.nas = s.c in NAS ? 1 : 0;
+      // el acento se marca de cuatro maneras: duracion, tono, fuerza y nitidez. La vocal debil se acerca al centro de la boca
+      const debil = !s.ton && nV > 1; s.fz = !debil ? 1 : s.c === 'ə' ? .55 : .68; s.f = VOC[o].map((x, j) => debil ? x + (VOC.ə[j] - x) * .14 : x);
       s.d = s.ton ? (larga ? 245 : b && b.doble ? 120 : 160) : s.c === 'ə' ? 65 : 92; if (i === ultV) s.d += s.ton ? 45 : 55; if (nV > 3) s.d *= .9; if (b && b.v || a && a.v) s.d *= .9;
       if (s.nas) s.d *= 1.15;
     } else {
@@ -72,7 +74,7 @@ function voz(w, op = {}) {
     if (b) f = f.map((x, j) => { const m = mezcla(s, b, s.fin, j); return x * (1 - m) + b.f[j] * m; });
     o.f = f;
     const p = t - s.ini, r = s.fin - t;
-    if (s.v) { o.av = 1; if (k === S.length - 1) o.av = suave(r / 90 + .05); if (k === 0) o.av = suave(p / 45 + .1); o.nas = s.nas; if (a && a.t === 'na' && p < 35) o.nas = Math.max(o.nas, .5 * (1 - p / 35)); if (b && b.t === 'na' && r < 45) o.nas = Math.max(o.nas, .5 * (1 - r / 45)); }
+    if (s.v) { o.av = s.fz; if (k === S.length - 1) o.av *= suave(r / 90 + .05); if (k === 0) o.av *= suave(p / 45 + .1); o.nas = s.nas; if (a && a.t === 'na' && p < 35) o.nas = Math.max(o.nas, .5 * (1 - p / 35)); if (b && b.t === 'na' && r < 45) o.nas = Math.max(o.nas, .5 * (1 - r / 45)); }
     else if (s.t === 'oc') {
       const [bc, bb, ba, bd] = s.b, h = s.h || 0; o.rc = bc || s.pico; o.rb = bb;
       if (r <= bd + h && r > h) o.af = ba * (b ? 1 : .6); else if (r <= h) { o.ah = .35; o.av = 0; } else if (s.s) o.av = .13;
